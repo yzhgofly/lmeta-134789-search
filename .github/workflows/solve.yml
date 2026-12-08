@@ -1,0 +1,34 @@
+name: L-meta-134789 Parallel SAT Search
+
+on:
+  workflow_dispatch:
+    inputs:
+      minutes:
+        description: 'Minutes per shard (max ~330)'
+        required: false
+        default: '315'
+
+jobs:
+  solve:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install python-sat
+        run: pip install -q python-sat
+      - name: Run 4-core shard ${{ matrix.shard }}
+        run: python -u solve_slice.py --shard ${{ matrix.shard }} --minutes ${{ inputs.minutes || '315' }} --out out
+      - name: Upload solution if found
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: result-shard-${{ matrix.shard }}
+          path: out/
+          if-no-files-found: ignore
