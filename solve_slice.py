@@ -110,6 +110,8 @@ def solve_one(spec, out_dir, deadline):
                 add_cl([-sel2[g][wk], -sel1[g][u], -sel1[k][u]])
                 add_cl([-sel2[g][wk], -sel1[g][u], -sel2[k][u]])
 
+    if isinstance(extra_opt, tuple) and extra_opt[0] == 'fix_ag':
+        add_cl([a_sel[extra_opt[1]]])
     add_cl(list(a_sel))
     for i in range(M - 1):
         for j in range(i+1, M - 1): add_cl([-a_sel[i], -a_sel[j]])
@@ -247,23 +249,40 @@ def solve_one(spec, out_dir, deadline):
         if len(wrong) > 1: add_row(wrong[-1])
     s.delete()
 
-# Wave 3: 80 brand-new structural attack strategies (NO-LEX lightweight + 24-way Cube-and-Conquer + UNSAT-mode + CEGAR)!
+# Wave 4: 80-way Root-Unit-Collapsed Cube-and-Conquer (fixing a_sel[ag] collapses all 36 root clauses to unit/binary!)
 ALL_SPECS = []
-# Group 1 (24 specs): NO-LEX lightweight kissat404 & cadical300 (30% fewer vars/clauses!) on OR/AND t=11,10,9,8,7,6
-for idx, (sv, rop, t) in enumerate([(sv, r, t) for sv in ['kissat404', 'cadical300'] for r in ['or', 'and'] for t in [11, 10, 9, 8, 7, 6]]):
-    ALL_SPECS.append((sv, rop, t, False, False, False, 3001 + idx, False, None))
-# Group 2 (24 specs): 24-way Cube-and-Conquer on NOT(x_{w0}), w0=0..11 x (OR, AND) with kissat404!
-for idx, (rop, w0) in enumerate([(r, w) for r in ['or', 'and'] for w in range(12)]):
-    ALL_SPECS.append(('kissat404', rop, 0, False, False, False, 3101 + idx, True, ('fix_w0', w0)))
-# Group 3 (16 specs): cadical300 --unsat mode on 0-NOT, NotRoot, and t=0,1,2,3,10,11 (OR/AND)
-for idx, (rop, tp, nr) in enumerate(
-    [(r, None, nr) for r in ['or', 'and'] for nr in [False, True]] +
-    [(r, t, False) for r in ['or', 'and'] for t in [0, 1, 2, 3, 10, 11]]
-):
-    ALL_SPECS.append(('cadical300', rop, tp, False, nr, False, 3201 + idx, True, 'unsat'))
-# Group 4 (16 specs): NO-LEX cadical195 CEGAR (t=11,10,9,8,7,6,5,4 x OR/AND)
-for idx, (rop, t) in enumerate([(r, t) for r in ['or', 'and'] for t in [11, 10, 9, 8, 7, 6, 5, 4]]):
-    ALL_SPECS.append(('cadical195', rop, t, False, False, True, 3301 + idx, False, None))
+# Group 1 (24 specs): kissat404 fix_ag in [10,9,8,7,6,5] x (OR,AND) x t in [11,9] (note: skip ag==10 when t==11 since not_pos-1 forbidden!)
+for idx, (rop, t, ag) in enumerate([
+    (r, t, ag)
+    for r in ['or', 'and']
+    for t in [11, 9]
+    for ag in ([9, 8, 7, 6, 5, 4] if t == 11 else [10, 9, 8, 7, 6, 5])
+]):
+    ALL_SPECS.append(('kissat404', rop, t, False, False, False, 4001 + idx, True, ('fix_ag', ag)))
+# Group 2 (24 specs): cadical300 --sat fix_ag in [10,9,8,7,6,5] x (OR,AND) x t in [10,8]
+for idx, (rop, t, ag) in enumerate([
+    (r, t, ag)
+    for r in ['or', 'and']
+    for t in [10, 8]
+    for ag in [10, 9, 8, 7, 6, 5]
+]):
+    ALL_SPECS.append(('cadical300', rop, t, False, False, False, 4101 + idx, True, ('fix_ag', ag)))
+# Group 3 (16 specs): kissat404 fix_ag in [10,9,8,7] x (OR,AND) x t in [7,6]
+for idx, (rop, t, ag) in enumerate([
+    (r, t, ag)
+    for r in ['or', 'and']
+    for t in [7, 6]
+    for ag in [10, 9, 8, 7]
+]):
+    ALL_SPECS.append(('kissat404', rop, t, False, False, False, 4201 + idx, True, ('fix_ag', ag)))
+# Group 4 (16 specs): NO-LEX cadical300 --sat fix_ag x (OR,AND) x t in [11,9]
+for idx, (rop, t, ag) in enumerate([
+    (r, t, ag)
+    for r in ['or', 'and']
+    for t in [11, 9]
+    for ag in ([9, 8, 7, 6] if t == 11 else [10, 9, 8, 7])
+]):
+    ALL_SPECS.append(('cadical300', rop, t, False, False, False, 4301 + idx, False, ('fix_ag', ag)))
 assert len(ALL_SPECS) == 80, len(ALL_SPECS)
 
 def main():
