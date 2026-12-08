@@ -1,6 +1,6 @@
 # V2 Exact Synthesis Runner for GitHub Actions (4-core Linux runners: kissat404 / cadical300 / cadical195)
 # Features: Canonical NOT(t-1) (0 vars/clauses for NOT), FIXED strict co-lex (w2,w1,op), --sat preset, CEGAR & Eager
-import os, sys, json, time, argparse, multiprocessing as mp
+import os, sys, json, time, random, argparse, multiprocessing as mp
 from pysat.solvers import Solver
 from pysat.card import CardEnc
 
@@ -181,7 +181,9 @@ def solve_one(spec, out_dir, deadline):
 
     print(f'[START] {tag}', flush=True)
     if not use_cegar:
-        for r in range(N_ROWS): add_row(r)
+        row_order = list(range(N_ROWS))
+        random.Random(seed).shuffle(row_order)
+        for r in row_order: add_row(r)
         if solver_name == 'kissat404':
             # Kissat doesn't support solve_limited; parent process enforces deadline
             res = s.solve()
@@ -207,6 +209,8 @@ def solve_one(spec, out_dir, deadline):
     # CEGAR mode
     ones = [r for r in range(N_ROWS) if target[r] == 1]
     zeros = [r for r in range(N_ROWS) if target[r] == 0]
+    rng = random.Random(seed)
+    rng.shuffle(ones); rng.shuffle(zeros)
     for k in range(6):
         if k < len(ones): add_row(ones[k * len(ones) // 6])
         if k < len(zeros): add_row(zeros[k * len(zeros) // 6])
@@ -240,28 +244,24 @@ def solve_one(spec, out_dir, deadline):
         if len(wrong) > 1: add_row(wrong[-1])
     s.delete()
 
-# 20 shards x 4 concurrent workers/shard = 80 concurrent SAT solvers across 80 vCPUs!
+# Wave 2: 20 shards x 4 concurrent workers/shard = 80 brand-new diversified SAT solvers!
 ALL_SPECS = []
-# Group 1 (24 specs): kissat404 nu1 OR & AND t=0..11
-for rop in ['or', 'and']:
-    for t in [11, 9, 8, 10, 7, 6, 5, 4, 3, 2, 1, 0]:
-        ALL_SPECS.append(('kissat404', rop, t, True, False, False, 1))
-# Group 2 (4 specs): kissat404 0-NOT & NotRoot
-for rop, nr in [('or', False), ('and', False), ('or', True), ('and', True)]:
-    ALL_SPECS.append(('kissat404', rop, None, False, nr, False, 2))
-# Group 3 (24 specs): cadical300 --sat nu1 OR & AND t=0..11
-for rop in ['or', 'and']:
-    for t in [11, 9, 8, 10, 7, 6, 5, 4, 3, 2, 1, 0]:
-        ALL_SPECS.append(('cadical300', rop, t, True, False, False, 300 + t))
-# Group 4 (16 specs): cadical300 --sat unconstrained (nu1=False) t=11..4 OR & AND
-for rop in ['or', 'and']:
-    for t in [11, 9, 8, 10, 7, 6, 5, 4]:
-        ALL_SPECS.append(('cadical300', rop, t, False, False, False, 400 + t))
-# Group 5 (12 specs): cadical195 --sat CEGAR unconstrained OR & AND t=11..6
-for rop in ['or', 'and']:
-    for t in [11, 9, 8, 10, 7, 6]:
-        ALL_SPECS.append(('cadical195', rop, t, False, False, True, 500 + t))
-assert len(ALL_SPECS) == 80
+# Group 1 (24 specs): kissat404 UNCONSTRAINED (nu1=False) OR & AND t=0..11 with shuffled row order
+for idx, (rop, t) in enumerate([(r, t) for r in ['or', 'and'] for t in [11, 9, 8, 10, 7, 6, 5, 4, 3, 2, 1, 0]]):
+    ALL_SPECS.append(('kissat404', rop, t, False, False, False, 2001 + idx))
+# Group 2 (16 specs): cadical300 --sat UNCONSTRAINED t=0..3 + fresh seeds t=11,10,9,8 OR & AND
+for idx, (rop, t) in enumerate([(r, t) for r in ['or', 'and'] for t in [3, 2, 1, 0, 11, 10, 9, 8]]):
+    ALL_SPECS.append(('cadical300', rop, t, False, False, False, 2101 + idx))
+# Group 3 (16 specs): glucose42 & maplechrono UNCONSTRAINED t=11,10,9,8 OR & AND
+for idx, (sv, rop, t) in enumerate([(sv, r, t) for sv in ['glucose42', 'maplechrono'] for r in ['or', 'and'] for t in [11, 10, 9, 8]]):
+    ALL_SPECS.append((sv, rop, t, False, False, False, 2201 + idx))
+# Group 4 (16 specs): cadical195 --sat CEGAR shuffled rows t=0..5 + fresh seeds t=11,9 OR & AND
+for idx, (rop, t) in enumerate([(r, t) for r in ['or', 'and'] for t in [5, 4, 3, 2, 1, 0, 11, 9]]):
+    ALL_SPECS.append(('cadical195', rop, t, False, False, True, 2301 + idx))
+# Group 5 (8 specs): cadical300 & glucose42 0-NOT & NotRoot
+for idx, (sv, rop, nr) in enumerate([(sv, r, nr) for sv in ['cadical300', 'glucose42'] for r in ['or', 'and'] for nr in [False, True]]):
+    ALL_SPECS.append((sv, rop, None, False, nr, False, 2401 + idx))
+assert len(ALL_SPECS) == 80, len(ALL_SPECS)
 
 def main():
     ap = argparse.ArgumentParser()
@@ -290,3 +290,4 @@ def main():
 
 if __name__ == '__main__':
     main()
+
