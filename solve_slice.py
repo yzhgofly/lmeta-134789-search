@@ -40,12 +40,12 @@ def _add_strict_colex(add_cl, nv, sel1, sel2, is_or, g):
         add_cl([-eq2, -sel1[g-1][w1], -sel1[g][w1],  is_or[g]])
 
 def solve_one(spec, out_dir, deadline):
-    solver_name, root_op, not_pos, nu1, not_root, use_cegar, seed = spec
+    solver_name, root_op, not_pos, nu1, not_root, use_cegar, seed, use_lex, extra_opt = spec
     sol_file = os.path.join(out_dir, 'solved_134789.json')
     if os.path.exists(sol_file) or time.time() >= deadline:
         return
 
-    tag = f'{solver_name}_{root_op}_t{not_pos}_nu{int(nu1)}_nr{int(not_root)}_{"cegar" if use_cegar else "eager"}_s{seed}'
+    tag = f'{solver_name}_{root_op}_t{not_pos}_lex{int(use_lex)}_{extra_opt}_{("cegar" if use_cegar else "eager")}_s{seed}'
     t0 = time.time()
     eff_T = (((1 << 36) - 1) ^ TARGET_INT) if not_root else TARGET_INT
     target = [(eff_T >> r) & 1 for r in range(N_ROWS)]
@@ -69,12 +69,15 @@ def solve_one(spec, out_dir, deadline):
     s = Solver(name=solver_name)
     if solver_name in ('cadical195', 'cadical153', 'cadical300'):
         try:
-            s.configure({'target': 2, 'stabilizeonly': 1, 'walk': 1, 'rephaseint': 500, 'seed': seed})
+            cfg = {'target': 0, 'stabilizeonly': 0, 'walk': 0, 'seed': seed} if extra_opt == 'unsat' else {'target': 2, 'stabilizeonly': 1, 'walk': 1, 'rephaseint': 500, 'seed': seed}
+            s.configure(cfg)
         except Exception:
             pass
     add_cl = s.add_clause
 
     if not_pos == 0:
+        if isinstance(extra_opt, tuple) and extra_opt[0] == 'fix_w0':
+            add_cl([sel1[0][extra_opt[1]]])
         add_cl(list(sel1[0]))
         for a in range(N_IN):
             for b in range(a+1, N_IN): add_cl([-sel1[0][a], -sel1[0][b]])
@@ -97,7 +100,7 @@ def solve_one(spec, out_dir, deadline):
                 for w0 in range(N_IN): add_cl([-sel1[0][w0], -sel1[g][w0], -sel2[g][N_IN]])
             elif g > not_pos:
                 add_cl([-sel1[g][N_IN + not_pos - 1], -sel2[g][N_IN + not_pos]])
-        can_lex = (g > 0) and (g - 1 != not_pos) and (not_pos is None or not_pos == 0 or g != not_pos - 1)
+        can_lex = use_lex and (g > 0) and (g - 1 != not_pos) and (not_pos is None or not_pos == 0 or g != not_pos - 1)
         if can_lex:
             _add_strict_colex(add_cl, nv, sel1, sel2, is_or, g)
         for k in range(g):
@@ -244,23 +247,23 @@ def solve_one(spec, out_dir, deadline):
         if len(wrong) > 1: add_row(wrong[-1])
     s.delete()
 
-# Wave 2: 20 shards x 4 concurrent workers/shard = 80 brand-new diversified SAT solvers!
+# Wave 3: 80 brand-new structural attack strategies (NO-LEX lightweight + 24-way Cube-and-Conquer + UNSAT-mode + CEGAR)!
 ALL_SPECS = []
-# Group 1 (24 specs): kissat404 UNCONSTRAINED (nu1=False) OR & AND t=0..11 with shuffled row order
-for idx, (rop, t) in enumerate([(r, t) for r in ['or', 'and'] for t in [11, 9, 8, 10, 7, 6, 5, 4, 3, 2, 1, 0]]):
-    ALL_SPECS.append(('kissat404', rop, t, False, False, False, 2001 + idx))
-# Group 2 (16 specs): cadical300 --sat UNCONSTRAINED t=0..3 + fresh seeds t=11,10,9,8 OR & AND
-for idx, (rop, t) in enumerate([(r, t) for r in ['or', 'and'] for t in [3, 2, 1, 0, 11, 10, 9, 8]]):
-    ALL_SPECS.append(('cadical300', rop, t, False, False, False, 2101 + idx))
-# Group 3 (16 specs): glucose42 & maplechrono UNCONSTRAINED t=11,10,9,8 OR & AND
-for idx, (sv, rop, t) in enumerate([(sv, r, t) for sv in ['glucose42', 'maplechrono'] for r in ['or', 'and'] for t in [11, 10, 9, 8]]):
-    ALL_SPECS.append((sv, rop, t, False, False, False, 2201 + idx))
-# Group 4 (16 specs): cadical195 --sat CEGAR shuffled rows t=0..5 + fresh seeds t=11,9 OR & AND
-for idx, (rop, t) in enumerate([(r, t) for r in ['or', 'and'] for t in [5, 4, 3, 2, 1, 0, 11, 9]]):
-    ALL_SPECS.append(('cadical195', rop, t, False, False, True, 2301 + idx))
-# Group 5 (8 specs): cadical300 & glucose42 0-NOT & NotRoot
-for idx, (sv, rop, nr) in enumerate([(sv, r, nr) for sv in ['cadical300', 'glucose42'] for r in ['or', 'and'] for nr in [False, True]]):
-    ALL_SPECS.append((sv, rop, None, False, nr, False, 2401 + idx))
+# Group 1 (24 specs): NO-LEX lightweight kissat404 & cadical300 (30% fewer vars/clauses!) on OR/AND t=11,10,9,8,7,6
+for idx, (sv, rop, t) in enumerate([(sv, r, t) for sv in ['kissat404', 'cadical300'] for r in ['or', 'and'] for t in [11, 10, 9, 8, 7, 6]]):
+    ALL_SPECS.append((sv, rop, t, False, False, False, 3001 + idx, False, None))
+# Group 2 (24 specs): 24-way Cube-and-Conquer on NOT(x_{w0}), w0=0..11 x (OR, AND) with kissat404!
+for idx, (rop, w0) in enumerate([(r, w) for r in ['or', 'and'] for w in range(12)]):
+    ALL_SPECS.append(('kissat404', rop, 0, False, False, False, 3101 + idx, True, ('fix_w0', w0)))
+# Group 3 (16 specs): cadical300 --unsat mode on 0-NOT, NotRoot, and t=0,1,2,3,10,11 (OR/AND)
+for idx, (rop, tp, nr) in enumerate(
+    [(r, None, nr) for r in ['or', 'and'] for nr in [False, True]] +
+    [(r, t, False) for r in ['or', 'and'] for t in [0, 1, 2, 3, 10, 11]]
+):
+    ALL_SPECS.append(('cadical300', rop, tp, False, nr, False, 3201 + idx, True, 'unsat'))
+# Group 4 (16 specs): NO-LEX cadical195 CEGAR (t=11,10,9,8,7,6,5,4 x OR/AND)
+for idx, (rop, t) in enumerate([(r, t) for r in ['or', 'and'] for t in [11, 10, 9, 8, 7, 6, 5, 4]]):
+    ALL_SPECS.append(('cadical195', rop, t, False, False, True, 3301 + idx, False, None))
 assert len(ALL_SPECS) == 80, len(ALL_SPECS)
 
 def main():
