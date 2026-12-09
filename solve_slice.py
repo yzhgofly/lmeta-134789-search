@@ -263,50 +263,48 @@ def solve_one(spec, out_dir, deadline):
         if len(wrong) > 1: add_row(wrong[-1])
     s.delete()
 
-# Wave 7: 80-way 3-Level Opposite-Parity + Complete not_root=True Sweep + t=4..0 2-Level (skipping all 61 proven UNSAT!)
+# Wave 8: 80-way Final not_root Closure + t=0..4 2/3-Level + Complete Low-Ag Sweep (skipping all 96 proven UNSAT!)
 ALL_SPECS = []
-# Group 1 (32 specs): 3-level ('fix_ag_op2') on remaining opposite-parity t=8, 7, 6, 5 (ag=10, 9, 8)
-g1 = [
-    ('and', 8, 10, 1, 0), ('and', 8, 10, 1, 1), ('and', 8, 9, 1, 0), ('and', 8, 9, 1, 1),
-    ('or',  8, 10, 0, 0), ('or',  8, 10, 0, 1), ('or',  8, 9, 0, 0), ('or',  8, 9, 0, 1),
-    ('and', 7, 10, 1, 0), ('and', 7, 10, 1, 1), ('and', 7, 9, 1, 0), ('and', 7, 9, 1, 1),
-    ('or',  7, 10, 0, 0), ('or',  7, 10, 0, 1), ('or',  7, 9, 0, 0), ('or',  7, 9, 0, 1),
-    ('and', 6, 10, 1, 0), ('and', 6, 10, 1, 1), ('and', 6, 9, 1, 0), ('and', 6, 9, 1, 1),
-    ('or',  6, 10, 0, 0), ('or',  6, 10, 0, 1), ('or',  6, 9, 0, 0), ('or',  6, 9, 0, 1),
-    ('and', 5, 10, 1, 0), ('and', 5, 10, 1, 1), ('and', 5, 9, 1, 0), ('and', 5, 9, 1, 1),
-    ('or',  5, 10, 0, 0), ('or',  5, 10, 0, 1), ('or',  5, 9, 0, 0), ('or',  5, 9, 0, 1),
-]
-for idx, (rop, t, ag, o1, o2) in enumerate(g1):
-    ALL_SPECS.append(('kissat404', rop, t, False, False, False, 7001 + idx, True, ('fix_ag_op2', ag, o1, o2)))
+# Group 1 (4 specs): Final 4 cubes to 100% mathematically close not_root=True (ag=0, 1 x or/and)
+for idx, (rop, ag) in enumerate([('or', 1), ('and', 1), ('or', 0), ('and', 0)]):
+    ALL_SPECS.append(('kissat404', rop, None, False, True, False, 8001 + idx, True, ('fix_ag', ag)))
 
-# Group 2 (16 specs): ENTIRE not_root=True space (13th gate = NOT(12), M=11, ag in 2..9 x or/and!)
+# Group 2 (20 specs): Complete low-ag (ag=0..5) pruning across t=11..0
 g2 = [
-    (r, ag)
-    for ag in [9, 8, 7, 6, 5, 4, 3, 2]
-    for r in ['or', 'and']
+    ('or', 11, 2), ('and', 11, 2), ('or', 11, 1), ('and', 11, 1),
+    ('or', 10, 3), ('or', 10, 2), ('and', 10, 2), ('and', 10, 1),
+    ('or', 9, 3), ('and', 9, 2), ('or', 8, 4), ('and', 8, 4),
+    ('or', 7, 4), ('and', 7, 4), ('or', 5, 4), ('and', 5, 4),
+    ('or', 4, 5), ('and', 4, 5), ('or', 3, 5), ('and', 3, 5),
 ]
-for idx, (rop, ag) in enumerate(g2):
-    ALL_SPECS.append(('kissat404', rop, None, False, True, False, 7101 + idx, True, ('fix_ag', ag)))
+for idx, (rop, t, ag) in enumerate(g2):
+    ALL_SPECS.append(('kissat404', rop, t, False, False, False, 8101 + idx, True, ('fix_ag', ag)))
 
-# Group 3 (16 specs): 2-level ('fix_ag_op') on t=4, 3, 2, 1 (same-parity fast pruners!)
+# Group 3 (24 specs): t=0 (NOT on input wire!) + t=1,2,3,4 same-parity & mid-ag fast pruners
 g3 = [
-    ('and', 4, 10, 0), ('and', 4, 9, 0), ('or', 4, 10, 1), ('or', 4, 9, 1),
-    ('and', 3, 10, 0), ('and', 3, 9, 0), ('or', 3, 10, 1), ('or', 3, 9, 1),
-    ('and', 2, 10, 0), ('and', 2, 9, 0), ('or', 2, 10, 1), ('or', 2, 9, 1),
-    ('and', 1, 10, 0), ('and', 1, 9, 0), ('or', 1, 10, 1), ('or', 1, 9, 1),
+    ('and', 0, 10, 0), ('and', 0, 9, 0), ('and', 0, 8, 0), ('and', 0, 7, 0),
+    ('or',  0, 10, 1), ('or',  0, 9, 1), ('or',  0, 8, 1), ('or',  0, 7, 1),
+    ('and', 1, 8, 0), ('and', 1, 7, 0), ('or', 1, 8, 1), ('or', 1, 7, 1),
+    ('and', 2, 8, 0), ('and', 2, 7, 0), ('or', 2, 8, 1), ('or', 2, 7, 1),
+    ('and', 3, 8, 0), ('and', 3, 7, 0), ('or', 3, 8, 1), ('or', 3, 7, 1),
+    ('and', 4, 8, 0), ('and', 4, 7, 0), ('or', 4, 8, 1), ('or', 4, 7, 1),
 ]
 for idx, (rop, t, ag, opv) in enumerate(g3):
-    ALL_SPECS.append(('kissat404', rop, t, False, False, False, 7201 + idx, True, ('fix_ag_op', ag, opv)))
+    ALL_SPECS.append(('kissat404', rop, t, False, False, False, 8201 + idx, True, ('fix_ag_op', ag, opv)))
 
-# Group 4 (16 specs): Fast low-ag (ag=5,4,3,2) pruning across t=6, 5, 4, 3, 2, 1, 0
+# Group 4 (32 specs): 3-level ('fix_ag_op2') targeting opposite-parity (and, 1, 0) & (or, 0, 1) across t=9,8,7,6,5,4,3,2
 g4 = [
-    ('or', 6, 5), ('and', 6, 5), ('or', 6, 4), ('and', 6, 4),
-    ('or', 5, 6), ('and', 5, 6), ('or', 5, 5), ('and', 5, 5),
-    ('or', 4, 6), ('and', 4, 6), ('or', 3, 6), ('and', 3, 6),
-    ('or', 2, 6), ('and', 2, 6), ('or', 1, 6), ('and', 0, 6),
+    ('and', 9, 9, 1, 0), ('and', 9, 9, 1, 1), ('and', 9, 7, 1, 0), ('and', 9, 7, 1, 1),
+    ('or',  9, 9, 0, 0), ('or',  9, 9, 0, 1), ('or',  9, 8, 0, 0), ('or',  9, 8, 0, 1),
+    ('and', 8, 8, 1, 0), ('and', 8, 8, 1, 1), ('or',  8, 8, 0, 0), ('or',  8, 8, 0, 1),
+    ('and', 7, 8, 1, 0), ('and', 7, 8, 1, 1), ('or',  7, 8, 0, 0), ('or',  7, 8, 0, 1),
+    ('and', 6, 8, 1, 0), ('and', 6, 8, 1, 1), ('or',  6, 8, 0, 0), ('or',  6, 8, 0, 1),
+    ('and', 5, 8, 1, 0), ('and', 5, 8, 1, 1), ('or',  5, 8, 0, 0), ('or',  5, 8, 0, 1),
+    ('and', 4, 10, 1, 0), ('and', 4, 9, 1, 0), ('and', 3, 10, 1, 0), ('and', 3, 9, 1, 0),
+    ('and', 2, 10, 1, 0), ('and', 2, 9, 1, 0), ('and', 1, 10, 1, 0), ('and', 1, 9, 1, 0),
 ]
-for idx, (rop, t, ag) in enumerate(g4):
-    ALL_SPECS.append(('kissat404', rop, t, False, False, False, 7301 + idx, True, ('fix_ag', ag)))
+for idx, (rop, t, ag, o1, o2) in enumerate(g4):
+    ALL_SPECS.append(('kissat404', rop, t, False, False, False, 8301 + idx, True, ('fix_ag_op2', ag, o1, o2)))
 
 assert len(ALL_SPECS) == 80, len(ALL_SPECS)
 
