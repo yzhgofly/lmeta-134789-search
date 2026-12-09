@@ -118,6 +118,14 @@ def solve_one(spec, out_dir, deadline):
         tgt_g = (M - 1) if (is_or[ag_f] is None) else ag_f
         if is_or[tgt_g] is not None:
             add_cl([is_or[tgt_g] if op_f else -is_or[tgt_g]])
+    elif isinstance(extra_opt, tuple) and extra_opt[0] == 'fix_ag_op2':
+        ag_f, op1_f, op2_f = extra_opt[1], extra_opt[2], extra_opt[3]
+        add_cl([a_sel[ag_f]])
+        if is_or[ag_f] is not None:
+            add_cl([is_or[ag_f] if op1_f else -is_or[ag_f]])
+        g_hi = (M - 1) if (is_or[M - 1] is not None and (M - 1) != ag_f) else (M - 2 if is_or[M - 2] is not None and (M - 2) != ag_f else M - 3)
+        if is_or[g_hi] is not None:
+            add_cl([is_or[g_hi] if op2_f else -is_or[g_hi]])
     add_cl(list(a_sel))
     for i in range(M - 1):
         for j in range(i+1, M - 1): add_cl([-a_sel[i], -a_sel[j]])
@@ -255,50 +263,49 @@ def solve_one(spec, out_dir, deadline):
         if len(wrong) > 1: add_row(wrong[-1])
     s.delete()
 
-# Wave 5: 80-way 2-Level Root-Collapsed Cube-and-Conquer (skipping all 13 Wave-4 proven UNSAT cubes!)
-# Wave 4 proven UNSAT: (and,11,4..7), (or,11,4..5), (and,10,5), (or,10,9), (and,9,5,6,8), (or,7,7), (and,6,7)
+# Wave 6: 80-way 3-Level & Low-Ag Sweep (skipping all 26 Wave-4+Wave-5 proven UNSAT cubes!)
 ALL_SPECS = []
-# Group 1 (24 specs): kissat404 2-level ('fix_ag_op', ag, op) on toughest surviving t=11,10,9 high-ag cubes
+# Group 1 (24 specs): 3-level ('fix_ag_op2', ag, op1, op2) on toughest surviving t=11, 10, 9 cubes
 g1 = [
-    ('or', 11, 9, 0), ('or', 11, 9, 1), ('or', 11, 8, 0), ('or', 11, 8, 1),
-    ('or', 11, 7, 0), ('or', 11, 7, 1), ('or', 11, 6, 0), ('or', 11, 6, 1),
-    ('and', 11, 9, 0), ('and', 11, 9, 1), ('and', 11, 8, 0), ('and', 11, 8, 1),
-    ('or', 10, 10, 0), ('or', 10, 10, 1), ('or', 10, 8, 0), ('or', 10, 8, 1),
-    ('and', 10, 10, 0), ('and', 10, 10, 1), ('and', 10, 9, 0), ('and', 10, 9, 1),
-    ('or', 9, 10, 0), ('or', 9, 10, 1), ('and', 9, 10, 0), ('and', 9, 10, 1),
+    ('and', 11, 9, 1, 0), ('and', 11, 9, 1, 1), ('and', 11, 8, 1, 0), ('and', 11, 8, 1, 1),
+    ('or',  11, 9, 0, 0), ('or',  11, 9, 0, 1), ('or',  11, 8, 0, 0), ('or',  11, 8, 0, 1),
+    ('or',  11, 7, 0, 0), ('or',  11, 7, 0, 1), ('or',  11, 9, 1, 0), ('or',  11, 9, 1, 1),
+    ('or',  10, 10, 0, 0), ('or', 10, 10, 0, 1), ('and', 10, 10, 1, 0), ('and', 10, 10, 1, 1),
+    ('or',  10, 8, 0, 0), ('or',  10, 8, 0, 1), ('and', 10, 8, 0, 0), ('and', 10, 8, 0, 1),
+    ('or',   9, 10, 0, 0), ('or',  9, 10, 0, 1), ('and',  9, 10, 1, 0), ('and',  9, 10, 1, 1),
 ]
-for idx, (rop, t, ag, opv) in enumerate(g1):
-    ALL_SPECS.append(('kissat404', rop, t, False, False, False, 5001 + idx, True, ('fix_ag_op', ag, opv)))
+for idx, (rop, t, ag, o1, o2) in enumerate(g1):
+    ALL_SPECS.append(('kissat404', rop, t, False, False, False, 6001 + idx, True, ('fix_ag_op2', ag, o1, o2)))
 
-# Group 2 (24 specs): kissat404 fix_ag on fresh untested t in [5, 4, 3, 2] x (or, and) x high ag
+# Group 2 (24 specs): kissat404 2-level ('fix_ag_op') on t=8, 7, 6 high-ag (op=0 for and, op=1 for or first!)
 g2 = [
-    (r, t, ag)
-    for t in [5, 4, 3, 2]
-    for r in ['or', 'and']
-    for ag in [10, 9, 8]
+    ('and', 8, 10, 0), ('and', 8, 9, 0), ('and', 8, 8, 0), ('or', 8, 10, 1), ('or', 8, 9, 1), ('or', 8, 8, 1),
+    ('and', 7, 10, 0), ('and', 7, 9, 0), ('and', 7, 8, 0), ('or', 7, 10, 1), ('or', 7, 9, 1), ('or', 7, 8, 1),
+    ('and', 6, 10, 0), ('and', 6, 9, 0), ('and', 6, 8, 0), ('or', 6, 10, 1), ('or', 6, 9, 1), ('or', 6, 8, 1),
+    ('and', 5, 10, 0), ('and', 5, 9, 0), ('and', 5, 8, 0), ('or', 5, 10, 1), ('or', 5, 9, 1), ('or', 5, 8, 1),
 ]
-for idx, (rop, t, ag) in enumerate(g2):
-    ALL_SPECS.append(('kissat404', rop, t, False, False, False, 5101 + idx, True, ('fix_ag', ag)))
+for idx, (rop, t, ag, opv) in enumerate(g2):
+    ALL_SPECS.append(('kissat404', rop, t, False, False, False, 6101 + idx, True, ('fix_ag_op', ag, opv)))
 
-# Group 3 (16 specs): kissat404 fix_ag on remaining medium-ag cubes for t in [8, 7, 6, 10]
+# Group 3 (16 specs): Rapid low/mid ag pruning across t=11, 10, 9, 8, 7, 6 (ag=5, 4, 3)
 g3 = [
-    ('or', 8, 10), ('or', 8, 9), ('or', 8, 8), ('or', 8, 7),
-    ('and', 8, 10), ('and', 8, 9), ('and', 8, 8), ('and', 8, 7),
-    ('or', 10, 7), ('or', 10, 6), ('and', 10, 8), ('and', 10, 7),
-    ('or', 7, 6), ('and', 7, 6), ('or', 6, 6), ('and', 6, 6),
+    ('or', 11, 3), ('and', 11, 3), ('or', 10, 5), ('or', 10, 4), ('and', 10, 4), ('and', 10, 3),
+    ('or', 9, 5), ('or', 9, 4), ('and', 9, 4), ('and', 9, 3),
+    ('or', 8, 6), ('or', 8, 5), ('and', 8, 6), ('and', 8, 5),
+    ('or', 7, 5), ('and', 7, 5),
 ]
 for idx, (rop, t, ag) in enumerate(g3):
-    ALL_SPECS.append(('kissat404', rop, t, False, False, False, 5201 + idx, True, ('fix_ag', ag)))
+    ALL_SPECS.append(('kissat404', rop, t, False, False, False, 6201 + idx, True, ('fix_ag', ag)))
 
-# Group 4 (16 specs): NO-LEX cadical300 --sat 2-level ('fix_ag_op') on t in [10, 8, 7, 6]
+# Group 4 (16 specs): Fresh untested t=1 and t=0 (NOT on input wire!) x (or, and) x high ag
 g4 = [
-    ('or', 10, 10, 0), ('or', 10, 10, 1), ('and', 10, 10, 0), ('and', 10, 10, 1),
-    ('or', 8, 10, 0), ('or', 8, 10, 1), ('and', 8, 10, 0), ('and', 8, 10, 1),
-    ('or', 7, 10, 0), ('or', 7, 10, 1), ('and', 7, 10, 0), ('and', 7, 10, 1),
-    ('or', 6, 10, 0), ('or', 6, 10, 1), ('and', 6, 10, 0), ('and', 6, 10, 1),
+    (r, t, ag)
+    for t in [1, 0]
+    for r in ['or', 'and']
+    for ag in [10, 9, 8, 7]
 ]
-for idx, (rop, t, ag, opv) in enumerate(g4):
-    ALL_SPECS.append(('cadical300', rop, t, False, False, False, 5301 + idx, False, ('fix_ag_op', ag, opv)))
+for idx, (rop, t, ag) in enumerate(g4):
+    ALL_SPECS.append(('kissat404', rop, t, False, False, False, 6301 + idx, True, ('fix_ag', ag)))
 
 assert len(ALL_SPECS) == 80, len(ALL_SPECS)
 
