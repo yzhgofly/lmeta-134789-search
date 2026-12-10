@@ -126,6 +126,14 @@ def solve_one(spec, out_dir, deadline):
         g_hi = (M - 1) if (is_or[M - 1] is not None and (M - 1) != ag_f) else (M - 2 if is_or[M - 2] is not None and (M - 2) != ag_f else M - 3)
         if is_or[g_hi] is not None:
             add_cl([is_or[g_hi] if op2_f else -is_or[g_hi]])
+    elif isinstance(extra_opt, tuple) and extra_opt[0] == 'fix_ag_op3':
+        ag_f, op1_f, op2_f, op3_f = extra_opt[1], extra_opt[2], extra_opt[3], extra_opt[4]
+        add_cl([a_sel[ag_f]])
+        if is_or[ag_f] is not None and op1_f is not None:
+            add_cl([is_or[ag_f] if op1_f else -is_or[ag_f]])
+        other_gates = [g for g in range(M - 1, -1, -1) if is_or[g] is not None and g != ag_f]
+        add_cl([is_or[other_gates[0]] if op2_f else -is_or[other_gates[0]]])
+        add_cl([is_or[other_gates[1]] if op3_f else -is_or[other_gates[1]]])
     add_cl(list(a_sel))
     for i in range(M - 1):
         for j in range(i+1, M - 1): add_cl([-a_sel[i], -a_sel[j]])
@@ -263,48 +271,89 @@ def solve_one(spec, out_dir, deadline):
         if len(wrong) > 1: add_row(wrong[-1])
     s.delete()
 
-# Wave 8: 80-way Final not_root Closure + t=0..4 2/3-Level + Complete Low-Ag Sweep (skipping all 96 proven UNSAT!)
-ALL_SPECS = []
-# Group 1 (4 specs): Final 4 cubes to 100% mathematically close not_root=True (ag=0, 1 x or/and)
-for idx, (rop, ag) in enumerate([('or', 1), ('and', 1), ('or', 0), ('and', 0)]):
-    ALL_SPECS.append(('kissat404', rop, None, False, True, False, 8001 + idx, True, ('fix_ag', ag)))
-
-# Group 2 (20 specs): Complete low-ag (ag=0..5) pruning across t=11..0
-g2 = [
-    ('or', 11, 2), ('and', 11, 2), ('or', 11, 1), ('and', 11, 1),
-    ('or', 10, 3), ('or', 10, 2), ('and', 10, 2), ('and', 10, 1),
-    ('or', 9, 3), ('and', 9, 2), ('or', 8, 4), ('and', 8, 4),
-    ('or', 7, 4), ('and', 7, 4), ('or', 5, 4), ('and', 5, 4),
-    ('or', 4, 5), ('and', 4, 5), ('or', 3, 5), ('and', 3, 5),
+# Wave 9: 80-way Balanced Shard Sweep (close t=11 + t=10 + low-ag=0..4 + fix_ag_op3; skipping 147 proven UNSAT & 16 Kaggle W4)
+ALL_SPECS = [
+    ('kissat404', 'or', 11, False, False, False, 9001, True, ('fix_ag_op3', 9, 0, 1, 0)),
+    ('kissat404', 'or', 10, False, False, False, 9002, True, ('fix_ag_op', 5, 0)),
+    ('kissat404', 'and', 11, False, False, False, 9003, True, ('fix_ag', 0)),
+    ('kissat404', 'and', 1, False, False, False, 9004, True, ('fix_ag', 0)),
+    ('kissat404', 'or', 11, False, False, False, 9005, True, ('fix_ag_op3', 9, 0, 1, 1)),
+    ('kissat404', 'or', 10, False, False, False, 9006, True, ('fix_ag_op', 5, 1)),
+    ('kissat404', 'or', 11, False, False, False, 9007, True, ('fix_ag', 0)),
+    ('kissat404', 'or', 1, False, False, False, 9008, True, ('fix_ag', 0)),
+    ('kissat404', 'or', 11, False, False, False, 9009, True, ('fix_ag_op3', 9, 1, 1, 0)),
+    ('kissat404', 'and', 10, False, False, False, 9010, True, ('fix_ag_op', 6, 0)),
+    ('kissat404', 'and', 10, False, False, False, 9011, True, ('fix_ag', 0)),
+    ('kissat404', 'or', 10, False, False, False, 9012, True, ('fix_ag', 1)),
+    ('kissat404', 'or', 11, False, False, False, 9013, True, ('fix_ag_op3', 9, 1, 1, 1)),
+    ('kissat404', 'and', 10, False, False, False, 9014, True, ('fix_ag_op', 6, 1)),
+    ('kissat404', 'or', 10, False, False, False, 9015, True, ('fix_ag', 0)),
+    ('kissat404', 'and', 9, False, False, False, 9016, True, ('fix_ag', 1)),
+    ('kissat404', 'or', 11, False, False, False, 9017, True, ('fix_ag_op2', 8, 1, 0)),
+    ('kissat404', 'or', 10, False, False, False, 9018, True, ('fix_ag_op', 6, 0)),
+    ('kissat404', 'and', 9, False, False, False, 9019, True, ('fix_ag', 0)),
+    ('kissat404', 'or', 9, False, False, False, 9020, True, ('fix_ag', 1)),
+    ('kissat404', 'or', 11, False, False, False, 9021, True, ('fix_ag_op2', 8, 1, 1)),
+    ('kissat404', 'or', 10, False, False, False, 9022, True, ('fix_ag_op', 6, 1)),
+    ('kissat404', 'or', 9, False, False, False, 9023, True, ('fix_ag', 0)),
+    ('kissat404', 'and', 8, False, False, False, 9024, True, ('fix_ag', 1)),
+    ('kissat404', 'or', 10, False, False, False, 9025, True, ('fix_ag_op3', 10, None, 1, 0)),
+    ('kissat404', 'or', 10, False, False, False, 9026, True, ('fix_ag_op', 7, 0)),
+    ('kissat404', 'and', 8, False, False, False, 9027, True, ('fix_ag', 0)),
+    ('kissat404', 'or', 8, False, False, False, 9028, True, ('fix_ag', 1)),
+    ('kissat404', 'and', 10, False, False, False, 9029, True, ('fix_ag_op3', 10, None, 0, 0)),
+    ('kissat404', 'or', 10, False, False, False, 9030, True, ('fix_ag_op', 7, 1)),
+    ('kissat404', 'or', 8, False, False, False, 9031, True, ('fix_ag', 0)),
+    ('kissat404', 'and', 7, False, False, False, 9032, True, ('fix_ag', 1)),
+    ('kissat404', 'or', 10, False, False, False, 9033, True, ('fix_ag_op3', 10, None, 1, 1)),
+    ('kissat404', 'or', 9, False, False, False, 9034, True, ('fix_ag_op2', 7, 1, 0)),
+    ('kissat404', 'and', 7, False, False, False, 9035, True, ('fix_ag', 0)),
+    ('kissat404', 'or', 7, False, False, False, 9036, True, ('fix_ag', 1)),
+    ('kissat404', 'and', 10, False, False, False, 9037, True, ('fix_ag_op3', 10, None, 0, 1)),
+    ('kissat404', 'or', 9, False, False, False, 9038, True, ('fix_ag_op2', 6, 1, 0)),
+    ('kissat404', 'or', 7, False, False, False, 9039, True, ('fix_ag', 0)),
+    ('kissat404', 'and', 6, False, False, False, 9040, True, ('fix_ag', 1)),
+    ('kissat404', 'or', 10, False, False, False, 9041, True, ('fix_ag_op2', 8, 1, 0)),
+    ('kissat404', 'or', 9, False, False, False, 9042, True, ('fix_ag_op2', 7, 1, 1)),
+    ('kissat404', 'and', 6, False, False, False, 9043, True, ('fix_ag', 0)),
+    ('kissat404', 'or', 6, False, False, False, 9044, True, ('fix_ag', 1)),
+    ('kissat404', 'or', 10, False, False, False, 9045, True, ('fix_ag_op2', 8, 1, 1)),
+    ('kissat404', 'or', 9, False, False, False, 9046, True, ('fix_ag_op2', 6, 1, 1)),
+    ('kissat404', 'or', 6, False, False, False, 9047, True, ('fix_ag', 0)),
+    ('kissat404', 'and', 5, False, False, False, 9048, True, ('fix_ag', 1)),
+    ('kissat404', 'or', 9, False, False, False, 9049, True, ('fix_ag_op3', 9, None, 1, 0)),
+    ('kissat404', 'or', 9, False, False, False, 9050, True, ('fix_ag_op', 5, 0)),
+    ('kissat404', 'and', 5, False, False, False, 9051, True, ('fix_ag', 0)),
+    ('kissat404', 'or', 5, False, False, False, 9052, True, ('fix_ag', 1)),
+    ('kissat404', 'and', 9, False, False, False, 9053, True, ('fix_ag_op3', 9, None, 0, 0)),
+    ('kissat404', 'or', 9, False, False, False, 9054, True, ('fix_ag_op', 5, 1)),
+    ('kissat404', 'or', 5, False, False, False, 9055, True, ('fix_ag', 0)),
+    ('kissat404', 'and', 4, False, False, False, 9056, True, ('fix_ag', 1)),
+    ('kissat404', 'or', 9, False, False, False, 9057, True, ('fix_ag_op3', 9, None, 1, 1)),
+    ('kissat404', 'or', 8, False, False, False, 9058, True, ('fix_ag_op', 4, 0)),
+    ('kissat404', 'and', 4, False, False, False, 9059, True, ('fix_ag', 0)),
+    ('kissat404', 'or', 4, False, False, False, 9060, True, ('fix_ag', 1)),
+    ('kissat404', 'and', 9, False, False, False, 9061, True, ('fix_ag_op3', 9, None, 0, 1)),
+    ('kissat404', 'or', 8, False, False, False, 9062, True, ('fix_ag_op', 4, 1)),
+    ('kissat404', 'or', 4, False, False, False, 9063, True, ('fix_ag', 0)),
+    ('kissat404', 'and', 3, False, False, False, 9064, True, ('fix_ag', 1)),
+    ('kissat404', 'and', 8, False, False, False, 9065, True, ('fix_ag_op3', 8, None, 1, 0)),
+    ('kissat404', 'or', 7, False, False, False, 9066, True, ('fix_ag_op', 4, 0)),
+    ('kissat404', 'and', 3, False, False, False, 9067, True, ('fix_ag', 0)),
+    ('kissat404', 'or', 3, False, False, False, 9068, True, ('fix_ag', 1)),
+    ('kissat404', 'and', 8, False, False, False, 9069, True, ('fix_ag_op3', 8, None, 1, 1)),
+    ('kissat404', 'or', 7, False, False, False, 9070, True, ('fix_ag_op', 4, 1)),
+    ('kissat404', 'or', 3, False, False, False, 9071, True, ('fix_ag', 0)),
+    ('kissat404', 'and', 2, False, False, False, 9072, True, ('fix_ag', 1)),
+    ('kissat404', 'or', 9, False, False, False, 9073, True, ('fix_ag_op2', 8, 1, 0)),
+    ('kissat404', 'or', 6, False, False, False, 9074, True, ('fix_ag_op', 4, 0)),
+    ('kissat404', 'and', 2, False, False, False, 9075, True, ('fix_ag', 0)),
+    ('kissat404', 'or', 2, False, False, False, 9076, True, ('fix_ag', 1)),
+    ('kissat404', 'or', 9, False, False, False, 9077, True, ('fix_ag_op2', 8, 1, 1)),
+    ('kissat404', 'or', 6, False, False, False, 9078, True, ('fix_ag_op', 4, 1)),
+    ('kissat404', 'or', 2, False, False, False, 9079, True, ('fix_ag', 0)),
+    ('kissat404', 'and', 0, False, False, False, 9080, True, ('fix_ag', 1)),
 ]
-for idx, (rop, t, ag) in enumerate(g2):
-    ALL_SPECS.append(('kissat404', rop, t, False, False, False, 8101 + idx, True, ('fix_ag', ag)))
-
-# Group 3 (24 specs): t=0 (NOT on input wire!) + t=1,2,3,4 same-parity & mid-ag fast pruners
-g3 = [
-    ('and', 0, 10, 0), ('and', 0, 9, 0), ('and', 0, 8, 0), ('and', 0, 7, 0),
-    ('or',  0, 10, 1), ('or',  0, 9, 1), ('or',  0, 8, 1), ('or',  0, 7, 1),
-    ('and', 1, 8, 0), ('and', 1, 7, 0), ('or', 1, 8, 1), ('or', 1, 7, 1),
-    ('and', 2, 8, 0), ('and', 2, 7, 0), ('or', 2, 8, 1), ('or', 2, 7, 1),
-    ('and', 3, 8, 0), ('and', 3, 7, 0), ('or', 3, 8, 1), ('or', 3, 7, 1),
-    ('and', 4, 8, 0), ('and', 4, 7, 0), ('or', 4, 8, 1), ('or', 4, 7, 1),
-]
-for idx, (rop, t, ag, opv) in enumerate(g3):
-    ALL_SPECS.append(('kissat404', rop, t, False, False, False, 8201 + idx, True, ('fix_ag_op', ag, opv)))
-
-# Group 4 (32 specs): 3-level ('fix_ag_op2') targeting opposite-parity (and, 1, 0) & (or, 0, 1) across t=9,8,7,6,5,4,3,2
-g4 = [
-    ('and', 9, 9, 1, 0), ('and', 9, 9, 1, 1), ('and', 9, 7, 1, 0), ('and', 9, 7, 1, 1),
-    ('or',  9, 9, 0, 0), ('or',  9, 9, 0, 1), ('or',  9, 8, 0, 0), ('or',  9, 8, 0, 1),
-    ('and', 8, 8, 1, 0), ('and', 8, 8, 1, 1), ('or',  8, 8, 0, 0), ('or',  8, 8, 0, 1),
-    ('and', 7, 8, 1, 0), ('and', 7, 8, 1, 1), ('or',  7, 8, 0, 0), ('or',  7, 8, 0, 1),
-    ('and', 6, 8, 1, 0), ('and', 6, 8, 1, 1), ('or',  6, 8, 0, 0), ('or',  6, 8, 0, 1),
-    ('and', 5, 8, 1, 0), ('and', 5, 8, 1, 1), ('or',  5, 8, 0, 0), ('or',  5, 8, 0, 1),
-    ('and', 4, 10, 1, 0), ('and', 4, 9, 1, 0), ('and', 3, 10, 1, 0), ('and', 3, 9, 1, 0),
-    ('and', 2, 10, 1, 0), ('and', 2, 9, 1, 0), ('and', 1, 10, 1, 0), ('and', 1, 9, 1, 0),
-]
-for idx, (rop, t, ag, o1, o2) in enumerate(g4):
-    ALL_SPECS.append(('kissat404', rop, t, False, False, False, 8301 + idx, True, ('fix_ag_op2', ag, o1, o2)))
 
 assert len(ALL_SPECS) == 80, len(ALL_SPECS)
 
